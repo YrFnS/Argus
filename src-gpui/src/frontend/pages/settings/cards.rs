@@ -2,7 +2,7 @@
 //! the outline of a card pointed out from elsewhere) and the controls they
 //! share: toggles that run a command, segmented choices, inline text boxes.
 //! The About and Components pages and the history's settings use them too.
-use super::super::section_rail::SectionCard;
+use super::super::section_rail::{SectionCard, located_anchor};
 use super::*;
 use crate::frontend::layout::anchor_probe;
 
@@ -18,8 +18,18 @@ impl Desktop {
             .into_any_element()
     }
 
+    /// The anchor probe a pointed-out card records its bounds under, for
+    /// `SectionRail` to scroll it into view.
+    fn located_probe(&self, id: &str) -> Option<AnyElement> {
+        self.nav
+            .located
+            .as_ref()
+            .is_some_and(|(target, _)| target == id)
+            .then(|| anchor_probe(located_anchor(id), self.nav.anchors.clone()).into_any_element())
+    }
+
     /// The outline a card pointed out from elsewhere wears for a moment.
-    pub(super) fn located_tint(&self, id: &str) -> f32 {
+    pub(in crate::frontend) fn located_tint(&self, id: &str) -> f32 {
         self.nav
             .located
             .as_ref()
@@ -277,6 +287,7 @@ impl Desktop {
                         .child(body),
                 )
             })
+            .when_some(self.located_probe(id), |card, probe| card.child(probe))
             .into_any_element()
     }
 
@@ -434,6 +445,7 @@ impl Desktop {
                         .child(footer),
                 )
             })
+            .when_some(self.located_probe(id), |card, probe| card.child(probe))
             .into_any_element();
         SectionCard::new(element, terms)
     }

@@ -195,6 +195,11 @@ pub(in crate::frontend) enum FrontendAction {
     Pin(Option<String>),
     /// Navigates to Settings and selects a section.
     SettingsSection(String),
+    /// Navigates to a settings section and points out one of its cards.
+    LocateSetting {
+        section: String,
+        item: String,
+    },
     /// Hides or unhides a performance device in the rail.
     SetDeviceHidden(Value),
     /// Shows or leaves out a performance device's name in the rail.

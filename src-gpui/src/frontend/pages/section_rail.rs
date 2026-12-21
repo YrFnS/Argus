@@ -4,6 +4,7 @@
 //! shows where the page leaves room for it beside the column of cards.
 use super::*;
 use crate::frontend::widgets::Tone;
+use argus_view_logic::section_scroll;
 use argus_view_logic::section_search;
 use gpui_kit::base::ElementExt;
 
@@ -32,6 +33,14 @@ const FOLD_STAGGER_MS: u64 = 24;
 const FOLD_STAGGER_MOST: u64 = 120;
 /// How far a card's content slides as it unfolds or folds away.
 const FOLD_SLIDE: f32 = 8.;
+/// Room kept above and below a located card scrolled into view.
+const REVEAL_MARGIN: f32 = 16.;
+
+/// The anchor a located card records its bounds under, for `SectionRail` to
+/// scroll it into view.
+pub(in crate::frontend) fn located_anchor(id: &str) -> SharedString {
+    SharedString::from(format!("located-card-{id}"))
+}
 
 /// One card inside a section, paired with the localized text searched by the
 /// section rail's search box.
@@ -195,6 +204,8 @@ pub(in crate::frontend) struct SectionRail {
     relaid: bool,
     /// Keys of the cards folded away, for test inspection.
     folded: Vec<SharedString>,
+    /// Anchor of a located card to scroll into view (`locate_setting`).
+    reveal: Option<SharedString>,
 }
 
 impl Default for SectionRail {
@@ -215,6 +226,7 @@ impl Default for SectionRail {
             anchor: None,
             relaid: false,
             folded: Vec::new(),
+            reveal: None,
         }
     }
 }
@@ -247,6 +259,12 @@ impl SectionRail {
         self.target = Some(index);
     }
 
+    /// Scrolls the card recorded under `anchor` into view once the page has
+    /// laid it out (`locate_setting`).
+    pub(in crate::frontend) fn reveal_anchor(&mut self, anchor: impl Into<SharedString>) {
+        self.reveal = Some(anchor.into());
+    }
+
     fn reset_scroll(&mut self) {
         self.scroll.set_offset(point(px(0.), px(0.)));
         self.current = 0;
@@ -256,6 +274,7 @@ impl SectionRail {
         self.jump_wait = false;
         self.glide = None;
         self.anchor = None;
+        self.reveal = None;
     }
 
     /// Keeps the section at the top of the view where it is while what is
@@ -323,15 +342,19 @@ impl SectionRail {
 
     /// Moves the mark with the scroll, unless a section was just picked;
     /// shows a section opened, and plays a picked section's smooth scroll.
-    fn follow(&mut self, count: usize, window: &mut Window, cx: &App) {
+    /// Returns whether a section jump is pending or was applied this frame:
+    /// a located card's bounds are those of the layout before the jump until
+    /// the next frame.
+    fn follow(&mut self, count: usize, window: &mut Window, cx: &App) -> bool {
         if count == 0 {
             self.current = 0;
             self.target = None;
             self.glide = None;
-            return;
+            return false;
         }
         let handle = self.scroll.clone();
         let container = handle.bounds();
+        let jumping = self.target.is_some();
         if let Some(index) = self.target.take() {
             // Wait for one layout after the request: the page may be arriving,
             // or its text may have reflowed (a language change) since the last.
@@ -371,7 +394,7 @@ impl SectionRail {
         }
         self.hold_anchor(count);
         if self.picked || container.size.height <= px(0.) {
-            return;
+            return jumping;
         }
         let h = f32::from(container.size.height);
         let y = -f32::from(handle.offset().y);
@@ -391,6 +414,39 @@ impl SectionRail {
             current = count - 1;
         }
         self.current = current;
+        jumping
+    }
+
+    /// Brings the located card recorded under its anchor into view, once the
+    /// page has laid it out. `located` is false once the highlight ends, so a
+    /// card that never drew (folded away, not on the page) stops waiting.
+    fn follow_reveal(
+        &mut self,
+        anchors: &Rc<RefCell<HashMap<SharedString, Bounds<Pixels>>>>,
+        located: bool,
+    ) {
+        let Some(anchor) = self.reveal.clone() else {
+            return;
+        };
+        if !located {
+            self.reveal = None;
+            return;
+        }
+        let Some(bounds) = anchors.borrow().get(&anchor).copied() else {
+            return;
+        };
+        let handle = &self.scroll;
+        let view = handle.bounds();
+        let offset = section_scroll::reveal_offset(
+            f32::from(handle.offset().y),
+            f32::from(handle.max_offset().y),
+            (f32::from(view.top()), f32::from(view.bottom())),
+            (f32::from(bounds.top()), f32::from(bounds.bottom())),
+            REVEAL_MARGIN,
+        );
+        handle.set_offset(point(px(0.), px(offset)));
+        self.picked = true;
+        self.reveal = None;
     }
 
     /// Scrolls at once so that `bounds`, where an element was last drawn, is
@@ -566,6 +622,21 @@ impl Desktop {
                 "settings": self.nav.settings_rail.at_top(),
                 "components": self.nav.components_rail.at_top(),
             },
+            "located": self.nav.located.as_ref().map(|(item, _)| {
+                let bounds = anchors.get(&located_anchor(item)).copied();
+                let view = match self.nav.page {
+                    Page::Components => self.nav.components_rail.scroll.bounds(),
+                    _ => self.nav.settings_rail.scroll.bounds(),
+                };
+                let tint = self.located_tint(item);
+                json!({
+                    "item": item,
+                    "tint": (tint * 1000.).round() / 1000.,
+                    "inView": bounds.is_some_and(|b| b.top() >= view.top() && b.bottom() <= view.bottom()),
+                    "bounds": bounds.map(|b| [f32::from(b.top()), f32::from(b.bottom())]),
+                    "view": [f32::from(view.top()), f32::from(view.bottom())],
+                })
+            }),
         })
     }
 
@@ -737,6 +808,8 @@ impl Desktop {
             .collect();
         let visible_cards: usize =
             visible.iter().map(|s| s.cards.len()).sum::<usize>() - folded.len();
+        let reveal_anchors = self.nav.anchors.clone();
+        let located = self.nav.located.is_some();
         {
             let state = rail(self);
             if state.last_query != query {
@@ -751,7 +824,10 @@ impl Desktop {
             if state.current >= count {
                 state.current = 0;
             }
-            state.follow(count, window, cx);
+            let jumping = state.follow(count, window, cx);
+            if !jumping {
+                state.follow_reveal(&reveal_anchors, located);
+            }
             state.current_key = visible.get(state.current).map(|s| s.entry.key);
         }
         let p = self.nav.palette;

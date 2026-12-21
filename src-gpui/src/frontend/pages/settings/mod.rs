@@ -6,7 +6,7 @@
 //! in a submodule named for its section. `cards` holds the card frames and
 //! controls the sections share (other pages build their cards with them
 //! too), and `results` what the host's answers to settings commands change.
-use super::section_rail::{RailEntry, RailSection, SectionCard};
+use super::section_rail::{RailEntry, RailSection, SectionCard, located_anchor};
 use super::*;
 use crate::frontend::widgets::Tone;
 use crate::updater::UpdatePhase;
@@ -154,11 +154,15 @@ impl Desktop {
         {
             self.close_overlay(window, cx);
         }
+        let anchor = located_anchor(item);
+        self.nav.anchors.borrow_mut().remove(&anchor);
         // The tray's settings are on the Components page, in its first section.
         if section == "components" {
             self.open_components("tray", window, cx);
+            self.nav.components_rail.reveal_anchor(anchor);
         } else {
             self.set_settings_section(section, window, cx);
+            self.nav.settings_rail.reveal_anchor(anchor);
         }
         self.nav.located = Some((item.to_owned(), Instant::now()));
     }

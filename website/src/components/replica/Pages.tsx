@@ -1073,6 +1073,7 @@ function Setting({
   desc,
   note,
   children,
+  id,
 }: {
   icon: UiIcon;
   title: string;
@@ -1080,9 +1081,11 @@ function Setting({
   /** A second line under the description. */
   note?: ReactNode;
   children?: ReactNode;
+  /** What `locate_setting` finds the card by. */
+  id?: string;
 }) {
   return (
-    <div className="a-setting">
+    <div className="a-setting" data-setting={id}>
       <Icon name={icon} />
       <div className="a-setting-text">
         <div>{title}</div>
@@ -1323,6 +1326,7 @@ export function Settings({
   pauseSorting,
   onPauseSorting,
   section,
+  item,
   onComponents,
   onVisibility,
   onSay,
@@ -1352,6 +1356,7 @@ export function Settings({
   pauseSorting: boolean;
   onPauseSorting: (on: boolean) => void;
   section: string;
+  item?: string;
   onComponents: () => void;
   onVisibility: () => void;
   onSay: (text: string) => void;
@@ -1413,7 +1418,7 @@ export function Settings({
   const minimized = (ms: number) => set("minimized", ms);
   const startGlyph = pageGlyphs[values.startPage] ?? "processes";
   return (
-    <SectionPage title="设置分组" entries={sections} target={section}>
+    <SectionPage title="设置分组" entries={sections} target={section} item={item}>
         <section>
           <h2>语言与外观</h2>
           <Setting icon="globe" title="界面语言">
@@ -1502,7 +1507,7 @@ export function Settings({
             />
           </Setting>
           <Setting icon="order" title="指针悬停时暂停排序" desc="读数照常刷新，指针移出列表后重新排序。"><Switch state label="指针悬停时暂停排序" checked={pauseSorting} onChange={onPauseSorting}/></Setting>
-          <Setting icon="warning" title="资源泄漏提示" desc="在进程页标出可能泄漏句柄或进程的程序。">{ignoreLeak&&<Button small tone="ghost" onClick={()=>store.set({ignoreLeak:false})}>恢复 1 个已忽略的程序</Button>}<Switch state label="资源泄漏提示" checked={leakHints} onChange={v=>store.set({leakHints:v})}/></Setting>
+          <Setting id="leakAlerts" icon="warning" title="资源泄漏提示" desc="在进程页标出可能泄漏句柄或进程的程序。">{ignoreLeak&&<Button small tone="ghost" onClick={()=>store.set({ignoreLeak:false})}>恢复 1 个已忽略的程序</Button>}<Switch state label="资源泄漏提示" checked={leakHints} onChange={v=>store.set({leakHints:v})}/></Setting>
         </section>
         <section>
           <h2>启动与后台</h2>

@@ -1,5 +1,6 @@
 //! Context menu geometry, entries and keyboard/pointer interaction.
 use super::*;
+use crate::frontend::layout::anchor_probe;
 
 mod tabs;
 
@@ -1230,6 +1231,8 @@ impl Desktop {
     ) -> Stateful<Div> {
         let p = self.nav.palette;
         let sub = part != Part::Menu;
+        let test = self.options.test;
+        let anchors = self.nav.anchors.clone();
         let entry = |index| {
             if sub {
                 Entry::Sub(index)
@@ -1280,6 +1283,13 @@ impl Desktop {
                 let label = div()
                     .when(layout.limited_width, |label| label.min_w_0().truncate())
                     .child(item.label.clone());
+                let probe = test.then(|| {
+                    let key = SharedString::from(format!(
+                        "{}-item-{index}",
+                        if sub { "submenu" } else { "menu" }
+                    ));
+                    anchor_probe(key, anchors.clone()).into_any_element()
+                });
                 div()
                     .id((if sub { "submenu-item" } else { "menu-item" }, index))
                     .role(Role::MenuItem)
@@ -1345,6 +1355,7 @@ impl Desktop {
                             this.menu_activate(this_entry, window, cx);
                         }))
                     })
+                    .when_some(probe, |d, probe| d.child(probe))
             })
             .collect::<Vec<_>>();
         let scroll_handle = match part {

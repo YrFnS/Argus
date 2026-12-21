@@ -14,11 +14,13 @@ export default function SectionPage({
   title,
   entries,
   target,
+  item,
   children,
 }: {
   title: string;
   entries: [string, string, UiIcon][];
   target?: string;
+  item?: string;
   children: ReactNode;
 }) {
   const root = useRef<HTMLDivElement>(null);
@@ -66,6 +68,41 @@ export default function SectionPage({
     const i = entries.findIndex(([id]) => id === target);
     if (i >= 0) jump(i, false);
   }, [entries, target, jump]);
+  // A located setting card: bring it into view and point it out for a moment
+  // (settings/mod.rs `locate_setting`), once per request.
+  const located = useRef<string | null>(null);
+  useIsoLayoutEffect(() => {
+    if (!item) {
+      located.current = null;
+      return;
+    }
+    if (located.current === item) return;
+    located.current = item;
+    const el = root.current;
+    const card = el?.querySelector<HTMLElement>(`.a-settings-body [data-setting="${item}"]`);
+    if (!el || !card) return;
+    const scale = scaleOf(el);
+    const view = el.getBoundingClientRect();
+    const box = card.getBoundingClientRect();
+    const top = el.scrollTop + (box.top - view.top) / scale;
+    const bottom = top + card.offsetHeight;
+    const margin = 16;
+    let next = el.scrollTop;
+    if (top < el.scrollTop + margin) next = top - margin;
+    else if (bottom > el.scrollTop + el.clientHeight - margin) next = bottom - el.clientHeight + margin;
+    el.scrollTo({
+      top: Math.max(0, next),
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+    card.classList.remove("a-located");
+    void card.offsetWidth;
+    card.classList.add("a-located");
+    const timer = setTimeout(() => card.classList.remove("a-located"), 1800);
+    return () => {
+      clearTimeout(timer);
+      card.classList.remove("a-located");
+    };
+  }, [entries, target, item]);
   const follow = () => {
     const el = root.current;
     if (!el || picked.current) return;

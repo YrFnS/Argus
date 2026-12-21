@@ -317,7 +317,10 @@ impl Desktop {
         items.push(
             MenuItem::new(
                 label("processes.leak.settings"),
-                FrontendAction::SettingsSection("language".into()),
+                FrontendAction::LocateSetting {
+                    section: "language".into(),
+                    item: ALERTS.into(),
+                },
             )
             .icon("SettingsIcon"),
         );

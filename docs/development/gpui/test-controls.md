@@ -270,6 +270,7 @@
 - `inspectLayout`：输出 `ui-conditions`、`ui-retained-frames`、`ui-work`、`ui-chart-work` 和 `ui-memory`。窗口信息另有 `ui-caption`、`ui-frame-duration` 和 `ui-render-counts`。有图表层时，另有 `ui-chart-states`。`ui-layout` 的字段见[布局检查的字段](#布局检查的字段)。
 - `inspectColumns`：列的信息包括宽度、可否拖动与移动、所需宽度与边界。
 - `inspectMenu` 输出开关、键盘焦点、悬停项（`hovered`）、主菜单（`items`，分隔线为空字符串）与子菜单当前页（`submenuItems`）。`menuScroll` 和 `submenuScroll` 输出边界、`withinViewport`、偏移和最大偏移。优先级页签的 `focus.in` 为 `tab`，`focus.index` 从 0 开始，可用 `clickAnchor` 单击 `menu-tab-序号`。
+- 菜单项与子菜单项的测试锚点为 `menu-item-序号`、`submenu-item-序号`，可用 `clickAnchor` 单击。
 - `inspectVitals`：读数指名称以 `vital-` 开头的已记录元素。
 - `inspectText`：检查各可见窗口已排版的文字，仅回答判定为问题的条目，字段见[文字检查的字段](#文字检查的字段)。
 - `dumpRows`：用于核对标题与排序。
@@ -383,6 +384,8 @@
 `sections.folded` 的 `settings` 与 `components` 按页面顺序列出因功能关闭而收起的卡片的键（`SectionCard::folded`），如 `aiAccessStatus`。收起动画进行中的卡片已列入，搜索时为空。
 
 `sections.atTop` 为两页视野顶部所在的分组（`key`）及其顶边高出视野顶边的距离（`above`，保留一位小数），首个分组滚到顶时为负值。视野上方的内容变高或变矮时，页面保持该分组的位置，两项不变。
+
+`sections.located` 为正在定位并高亮的卡片：`item` 为卡片标识，`tint` 从 1 在 1.8 秒内降到 0。`inView` 表示卡片的上下边都在滚动区域的视野内，`bounds` 与 `view` 是卡片与视野的上下边。无定位时为 `null`。
 
 ### 监控、托盘与历史页字段
 

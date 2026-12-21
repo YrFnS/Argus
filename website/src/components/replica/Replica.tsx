@@ -321,6 +321,7 @@ export default function Replica({
   const [fontSize, setFontSize] = useState(13);
   const [navLeft, setNavLeft] = useState(false);
   const [settingsSection, setSettingsSection] = useState("");
+  const [settingsItem, setSettingsItem] = useState("");
   const [navOpen, setNavOpen] = useState(false);
   // The expanded rail's width, dragged at its edge (layout.rs `nav_splitter`).
   const [navWidth, setNavWidth] = useState(184);
@@ -563,6 +564,9 @@ export default function Replica({
       block: "center",
     });
   });
+  useEffect(() => {
+    if (page !== "settings") setSettingsItem("");
+  }, [page]);
   useEffect(() => {
     if (shared.request) answer(shared.request);
   }, [shared.request]);
@@ -1191,6 +1195,7 @@ export default function Replica({
           icon: "settings",
           run: () => {
             setSettingsSection("language");
+            setSettingsItem("leakAlerts");
             go("settings");
           },
         },
@@ -2000,6 +2005,7 @@ export default function Replica({
                     pauseSorting={pauseSorting}
                     onPauseSorting={setPauseSorting}
                     section={settingsSection}
+                    item={settingsItem}
                     onComponents={() => go("components")}
                     theme={theme}
                     onTheme={setTheme}

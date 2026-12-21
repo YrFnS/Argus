@@ -3523,6 +3523,21 @@ button.a-th:active {
   border-radius: 6px;
   background: var(--a-layer);
 }
+/* A located card: an accent outline and tint that ease back (settings/cards.rs
+   `located_colors`). */
+.a-setting.a-located {
+  animation: a-located 1.8s ease-out;
+}
+@keyframes a-located {
+  0% {
+    border-color: var(--a-accent);
+    background: color-mix(in srgb, var(--a-accent) 12%, var(--a-layer));
+  }
+  100% {
+    border-color: var(--a-stroke);
+    background: var(--a-layer);
+  }
+}
 /* The cards' glyph is 20 px (settings/cards.rs `glyph`). */
 .a-setting > .ico {
   flex: none;
